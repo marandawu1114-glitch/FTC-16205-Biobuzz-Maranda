@@ -134,8 +134,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                     transfer.setPower(0.1);
                 } else if (currentGamepad1.left_bumper) {
                     // Reverse/unjam intake
+                    transfer.setPower(-0.4);
                     intake.setPower(0.8);
-                    transfer.setPower(0.0);
                 } else {
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
@@ -174,9 +174,9 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             telemetry.addData("Distance to Hive (ft)", "%.2f", distanceFeet);
             telemetry.addData("Hood Position", "%.2f", hoodposition);
             telemetry.addData("Outtake Power", "%.2f", Math.max(0.0, Math.min(1.0, power)));
-            telemetry.addData("Velocity Offset", velocityOffset);
             telemetry.addData("Target Velocity (ticks/s)", target_velocity);
             telemetry.addData("Actual Velocity (ticks/s)", "%.1f", flywheelVelo);
+            telemetry.addData("Target / Actual (deg)", "%.1f / %.1f", turret.getTargetAngleDegrees(), turret.getTurretAngleDegrees());
             telemetry.update();
         }
 
