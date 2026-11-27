@@ -35,7 +35,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
     private DcMotorEx intake, transfer, frontLeftDrive, frontRightDrive, backLeftDrive, backRightDrive, outtakemotor;
     private Servo hoodservo, rampservo;
     private double hoodposition = 0.5;
-
+    private boolean isFiring = false;
     private IMU imu;
 
     @Override
@@ -117,14 +117,25 @@ public class TeleOp16205Drivecode extends LinearOpMode {
            /*--------------------------------------------------
             SHOOT BUTTON (Right Trigger) vs INTAKE BUTTON (Left Trigger)
             ---------------------------------------------------*/
+
             if (currentGamepad1.right_trigger > 0.3) {
-                // Open gate, spin up flywheel, and feed with both intake & transfer
-                gate.gateOpen();
                 outtakemotor.setPower(Math.max(0.0, Math.min(1.0, power)));
-                intake.setPower(-0.8);
-                transfer.setPower(0.8);
+                // Open gate, spin up flywheel, and feed with both intake & transfer
+                if (flywheelVelo >= target_velocity - 50) {
+                    isFiring = true;
+                }
+                if (isFiring) {
+                    gate.gateOpen();
+                    intake.setPower(-0.8);
+                    transfer.setPower(0.4);
+                } else {
+                    gate.gateClosed();
+                    intake.setPower(0.0);
+                    transfer.setPower(0.0);
+                }
             } else {
                 // Close gate & stop flywheel whenever shoot button is not pressed
+                isFiring = false;
                 gate.gateClosed();
                 outtakemotor.setPower(0.0);
                 controller.reset();
