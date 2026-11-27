@@ -1,5 +1,5 @@
 
-package org.firstinspires.ftc.teamcode.pedro.mechanisms;
+package org.firstinspires.ftc.teamcode.pedro;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
