@@ -18,6 +18,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
     private Follower follower;
     private ServoTurret turret;
     private Gate gate;
+    private boolean rampUp = false;
+    private boolean lastA = false;
     private static final double HIVE_X = 60.0;
     private static final double HIVE_Y = 60.0;
     private static final double SLOPE_A = 73.68;
@@ -71,7 +73,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         backRightDrive.setDirection(DcMotorEx.Direction.FORWARD);
 
         follower = Constants.create(hardwareMap);
-        follower.setPose(new Pose(72.0, 72.0, Math.toRadians(0)));
+        follower.setPose(new Pose(8.672, 103.9427, Math.toRadians(270)));
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
@@ -88,10 +90,17 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             previousGamepad1.copy(currentGamepad1);
             currentGamepad1.copy(gamepad1);
-
+            if (follower.pose().y()>=70.0) {
+                ServoTurret.GOAL_X = 60.0;
+                ServoTurret.GOAL_Y = 80.0;
+            }
+            else {
+                ServoTurret.GOAL_X = 60.0;
+                ServoTurret.GOAL_Y = 60.0;
+            }
             if (currentGamepad1.options && !previousGamepad1.options) {
-                //imu.resetYaw();
-                follower.setPose(new Pose(72.0, 72.0, Math.toRadians(0)));
+                imu.resetYaw();
+//                follower.setPose(new Pose(72.0, 72.0, Math.toRadians(0)));
             }
 
             /*--------------------
@@ -124,6 +133,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 if (flywheelVelo >= target_velocity - 50) {
                     isFiring = true;
                 }
+
                 if (isFiring) {
                     gate.gateOpen();
                     intake.setPower(-0.8);
@@ -142,7 +152,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 if (currentGamepad1.left_trigger > 0.3) {
                     // Intake only + slow transfer (0.1)
                     intake.setPower(-0.8);
-                    transfer.setPower(0.1);
+                    transfer.setPower(0.4);
                 } else if (currentGamepad1.left_bumper) {
                     // Reverse/unjam intake
                     transfer.setPower(-0.4);
@@ -150,6 +160,15 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 } else {
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
+                }
+            }
+            //-------Toggle Ramp Servo-------
+            if (gamepad1.a && !lastA) {
+                rampUp = !rampUp;
+                if (rampUp) {
+                    rampservo.setPosition(0);
+                } else {
+                    rampservo.setPosition(1.0);
                 }
             }
 
