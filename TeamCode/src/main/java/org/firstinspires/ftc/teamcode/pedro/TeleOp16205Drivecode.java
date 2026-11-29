@@ -19,13 +19,14 @@ public class TeleOp16205Drivecode extends LinearOpMode {
     private ServoTurret turret;
     private Gate gate;
     private boolean rampUp = false;
-    private boolean lastA = false;
+    //private boolean lastA = false;
+    private boolean idleOn = false;
     private static final double HIVE_X = 60.0;
     private static final double HIVE_Y = 60.0;
     private static final double SLOPE_A = 73.68;
     private static final double INTERCEPT_B = 1475.55;
 
-    public static double p = 0.01, i = 0.0, d = 0.0;
+    public static double p = 0.02, i = 0.0, d = 0.0;
     public static double f = 0.00041;
     private PIDController controller = new PIDController(p, i, d);
 
@@ -126,49 +127,56 @@ public class TeleOp16205Drivecode extends LinearOpMode {
            /*--------------------------------------------------
             SHOOT BUTTON (Right Trigger) vs INTAKE BUTTON (Left Trigger)
             ---------------------------------------------------*/
+            //-------Toggle Ramp Servo-------
+            if (currentGamepad1.a && !previousGamepad1.a){
+                rampUp = !rampUp;
+            }
+            if (rampUp){
+                rampservo.setPosition(0);
+            }else{
+                rampservo.setPosition(1.0);
+            }
+            //--------Toggle x for prespin--------
+            if (currentGamepad1.x && !previousGamepad1.x){
+                idleOn = !idleOn;
+            }
 
             if (currentGamepad1.right_trigger > 0.3) {
                 outtakemotor.setPower(Math.max(0.0, Math.min(1.0, power)));
                 // Open gate, spin up flywheel, and feed with both intake & transfer
-                if (flywheelVelo >= target_velocity - 50) {
+                if (Math.abs(flywheelVelo - target_velocity) <=  100) {
                     isFiring = true;
                 }
-
                 if (isFiring) {
                     gate.gateOpen();
-                    intake.setPower(-0.8);
+                    intake.setPower(0.8);
                     transfer.setPower(0.4);
                 } else {
                     gate.gateClosed();
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
                 }
+
             } else {
                 // Close gate & stop flywheel whenever shoot button is not pressed
+                outtakemotor.setPower(idleOn ? 0.3 : 0.0);
                 isFiring = false;
                 gate.gateClosed();
-                outtakemotor.setPower(0.0);
+                //outtakemotor.setPower(0.0);
                 controller.reset();
+
                 if (currentGamepad1.left_trigger > 0.3) {
                     // Intake only + slow transfer (0.1)
-                    intake.setPower(-0.8);
+                    intake.setPower(0.8);
                     transfer.setPower(0.4);
                 } else if (currentGamepad1.left_bumper) {
                     // Reverse/unjam intake
                     transfer.setPower(-0.4);
-                    intake.setPower(0.8);
-                } else {
+                    intake.setPower(-0.8);
+                }
+                else {
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
-                }
-            }
-            //-------Toggle Ramp Servo-------
-            if (gamepad1.a && !lastA) {
-                rampUp = !rampUp;
-                if (rampUp) {
-                    rampservo.setPosition(0);
-                } else {
-                    rampservo.setPosition(1.0);
                 }
             }
 
