@@ -35,9 +35,16 @@ public class TeleOp16205Drivecode extends LinearOpMode {
     final int MAX_VELOCITY = 2200;
     final int INCREMENT = 20;
 
+    private static final double HOOD_SLOPE = 0.0853;
+    private static final double HOOD_INTERCEPT = 0.0623;
+    private static final double MIN_HOOD_POS = 0.15;
+    private static final double MAX_HOOD_POS = 0.65;
+    private double hoodOffset = 0.0;
+    private double targetHood;
+
     private DcMotorEx intake, transfer, frontLeftDrive, frontRightDrive, backLeftDrive, backRightDrive, outtakemotor;
     private Servo hoodservo, rampservo;
-    private double hoodposition = 0.5;
+    //private double hoodposition = 0.5;
     private boolean isFiring = false;
     private IMU imu;
 
@@ -58,8 +65,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         hoodservo = hardwareMap.get(Servo.class, "hoodservo");
         rampservo = hardwareMap.get(Servo.class, "ramp");
 
-        hoodposition = 0.5;
-        hoodservo.setPosition(hoodposition);
+        hoodservo.setPosition(0.5);
         rampservo.setPosition(1.0);
 
         imu = hardwareMap.get(IMU.class, "imu");
@@ -189,12 +195,16 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             // Hood servo control
             if (currentGamepad1.dpad_right && !previousGamepad1.dpad_right) {
-                hoodposition = Math.min(1.0, hoodposition + 0.03);
+                hoodOffset += 0.03;
             } else if (currentGamepad1.dpad_left && !previousGamepad1.dpad_left) {
-                hoodposition = Math.max(0.0, hoodposition - 0.03);
+                hoodOffset -= 0.03;
             }
 
-            hoodservo.setPosition(hoodposition);
+            if (!isFiring){
+                double autoHood = (HOOD_SLOPE * distanceFeet) + HOOD_INTERCEPT;
+                targetHood = Math.max(MIN_HOOD_POS, Math.min(MAX_HOOD_POS, autoHood + hoodOffset));
+                hoodservo.setPosition(targetHood);
+            }
 
             // Field-centric Mecanum drive
             y = -gamepad1.left_stick_y;     // forward/back
@@ -210,7 +220,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             telemetry.addData("Pose (X, Y)", "%.1f, %.1f", robotX, robotY);
             telemetry.addData("Distance to Hive (ft)", "%.2f", distanceFeet);
-            telemetry.addData("Hood Position", "%.2f", hoodposition);
+            telemetry.addData("Hood Position", "%.2f", targetHood);
             telemetry.addData("Outtake Power", "%.2f", Math.max(0.0, Math.min(1.0, power)));
             telemetry.addData("Target Velocity (ticks/s)", target_velocity);
             telemetry.addData("Actual Velocity (ticks/s)", "%.1f", flywheelVelo);
