@@ -19,26 +19,28 @@ public class TeleOp16205Drivecode extends LinearOpMode {
     private ServoTurret turret;
     private Gate gate;
     private boolean rampUp = false;
-    //private boolean lastA = false;
-    private boolean idleOn = false;
+
+    //Flywheel variables
     private static final double HIVE_X = 60.0;
     private static final double HIVE_Y = 60.0;
-    private static final double SLOPE_A = 73.68;
-    private static final double INTERCEPT_B = 1475.55;
+    private static final double SLOPE_A = 52.46; //Original: 52.46
+    private static final double INTERCEPT_B = 1291.60; //Original: 1291.60
 
-    public static double p = 0.006, i = 0.0, d = 0.036;
-    public static double f = 0.00042;
+    //Hoood variables
+    private static final double HOOD_A = 0.0277; //Original: 0.0277
+    private static final double HOOD_B = -0.1163; //Original: -0.1163
+    private static final double HOOD_C = 0.4404; //original: 0.4404
+    private static final double MIN_HOOD_POS = 0.30;
+    private static final double MAX_HOOD_POS = 0.65;
+    public static double p = 0.003, i = 0.0, d = 0.036;
+    public static double f = 0.00048;
     private PIDController controller = new PIDController(p, i, d);
 
-    private static int target_velocity = 1500;
+    private static int target_velocity = 1480;
     private int velocityOffset = 0;
-    final int MAX_VELOCITY = 2200;
+    final int MAX_VELOCITY = 2300;
     final int INCREMENT = 20;
 
-    private static final double HOOD_SLOPE = 0.0853;
-    private static final double HOOD_INTERCEPT = 0.0623;
-    private static final double MIN_HOOD_POS = 0.15;
-    private static final double MAX_HOOD_POS = 0.65;
     private double hoodOffset = 0.0;
     private double targetHood;
 
@@ -97,6 +99,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             previousGamepad1.copy(currentGamepad1);
             currentGamepad1.copy(gamepad1);
+
             if (follower.pose().y()>=70.0) {
                 ServoTurret.GOAL_X = 60.0;
                 ServoTurret.GOAL_Y = 80.0;
@@ -107,7 +110,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             }
             if (currentGamepad1.options && !previousGamepad1.options) {
                 //imu.resetYaw();
-              follower.setPose(new Pose(72.0, 72.0, Math.toRadians(0)));
+              //follower.setPose(new Pose(72.0, 72.0, Math.toRadians(0)));
+                follower.setPose(new Pose(8.672, 103.9427, Math.toRadians(270)));
             }
 
             /*--------------------
@@ -118,7 +122,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             double robotX = follower.pose().x();
             double robotY = follower.pose().y();
-            double distanceInches = Math.hypot(robotX - HIVE_X, robotY - HIVE_Y);
+            double distanceInches = Math.hypot(robotX - ServoTurret.GOAL_X, robotY - ServoTurret.GOAL_Y);
             double distanceFeet = distanceInches / 12.0;
             int autoVelocity = (int) Math.round(SLOPE_A * distanceFeet + INTERCEPT_B);
             target_velocity = Math.max(0, Math.min(MAX_VELOCITY, autoVelocity + velocityOffset));
@@ -131,57 +135,50 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             double power = pid + feedforward;
 
            /*--------------------------------------------------
-            SHOOT BUTTON (Right Trigger) vs INTAKE BUTTON (Left Trigger)
+            SHOOT BUTTON (Right Bumper) vs INTAKE BUTTON (Left Bumper)
             ---------------------------------------------------*/
             //-------Toggle Ramp Servo-------
             if (currentGamepad1.a && !previousGamepad1.a){
                 rampUp = !rampUp;
             }
             if (rampUp){
-                rampservo.setPosition(0);
+                rampservo.setPosition(0.2);
             }else{
                 rampservo.setPosition(1.0);
             }
-            //--------Toggle x for prespin--------
-            /*if (currentGamepad1.x && !previousGamepad1.x){
-                idleOn = !idleOn;
-            }*/
 
-            if (currentGamepad1.right_trigger > 0.3) {
+            //Right Bumper for flywheel
+            if (currentGamepad1.right_bumper) {
                 outtakemotor.setPower(Math.max(0.0, Math.min(1.0, power)));
                 // Open gate, spin up flywheel, and feed with both intake & transfer
                 if (Math.abs(flywheelVelo - target_velocity) <=  100) {
                     isFiring = true;
                 }
-
                 if (isFiring) {
                     gate.gateOpen();
-                    intake.setPower(-0.8);
-                    transfer.setPower(0.7);
+                    intake.setPower(-0.3);
+                    transfer.setPower(0.8);
                 } else {
                     gate.gateClosed();
-                    outtakemotor.setPower(0.0);
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
                 }
 
             } else {
                 // Close gate & stop flywheel whenever shoot button is not pressed
-                //outtakemotor.setPower(idleOn ? 0.3 : 0.0);
                 isFiring = false;
                 gate.gateClosed();
-                //outtakemotor.setPower(0.0);
+                outtakemotor.setPower(0.0);
                 controller.reset();
 
-                if (currentGamepad1.left_trigger > 0.3) {
-                    // Intake only + slow transfer (0.1)
+                // Left Bumper for intake
+                if (currentGamepad1.left_bumper) {
                     intake.setPower(-0.8);
                     transfer.setPower(0.7);
-                } else if (currentGamepad1.left_bumper) {
+                } else if (currentGamepad1.left_trigger > 0.3) {
                     // Reverse/unjam intake
-                    transfer.setPower(0.7);
                     intake.setPower(0.8);
-
+                    transfer.setPower(-0.7);
                 }
                 else {
                     intake.setPower(0.0);
@@ -204,7 +201,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             }
 
             if (!isFiring){
-                double autoHood = (HOOD_SLOPE * distanceFeet) + HOOD_INTERCEPT;
+                double autoHood = (HOOD_A * distanceFeet * distanceFeet) + (HOOD_B * distanceFeet) + HOOD_C;
                 targetHood = Math.max(MIN_HOOD_POS, Math.min(MAX_HOOD_POS, autoHood + hoodOffset));
                 hoodservo.setPosition(targetHood);
             }
