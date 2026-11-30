@@ -26,8 +26,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
     private static final double SLOPE_A = 73.68;
     private static final double INTERCEPT_B = 1475.55;
 
-    public static double p = 0.02, i = 0.0, d = 0.0;
-    public static double f = 0.00041;
+    public static double p = 0.006, i = 0.0, d = 0.036;
+    public static double f = 0.00042;
     private PIDController controller = new PIDController(p, i, d);
 
     private static int target_velocity = 1500;
@@ -65,7 +65,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         hoodservo = hardwareMap.get(Servo.class, "hoodservo");
         rampservo = hardwareMap.get(Servo.class, "ramp");
 
-        hoodservo.setPosition(0.5);
+        hoodservo.setPosition(0.46);
         rampservo.setPosition(1.0);
 
         imu = hardwareMap.get(IMU.class, "imu");
@@ -106,8 +106,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 ServoTurret.GOAL_Y = 60.0;
             }
             if (currentGamepad1.options && !previousGamepad1.options) {
-                imu.resetYaw();
-//                follower.setPose(new Pose(72.0, 72.0, Math.toRadians(0)));
+                //imu.resetYaw();
+              follower.setPose(new Pose(72.0, 72.0, Math.toRadians(0)));
             }
 
             /*--------------------
@@ -143,9 +143,9 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 rampservo.setPosition(1.0);
             }
             //--------Toggle x for prespin--------
-            if (currentGamepad1.x && !previousGamepad1.x){
+            /*if (currentGamepad1.x && !previousGamepad1.x){
                 idleOn = !idleOn;
-            }
+            }*/
 
             if (currentGamepad1.right_trigger > 0.3) {
                 outtakemotor.setPower(Math.max(0.0, Math.min(1.0, power)));
@@ -153,19 +153,21 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 if (Math.abs(flywheelVelo - target_velocity) <=  100) {
                     isFiring = true;
                 }
+
                 if (isFiring) {
                     gate.gateOpen();
-                    intake.setPower(0.8);
-                    transfer.setPower(0.4);
+                    intake.setPower(-0.8);
+                    transfer.setPower(0.7);
                 } else {
                     gate.gateClosed();
+                    outtakemotor.setPower(0.0);
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
                 }
 
             } else {
                 // Close gate & stop flywheel whenever shoot button is not pressed
-                outtakemotor.setPower(idleOn ? 0.3 : 0.0);
+                //outtakemotor.setPower(idleOn ? 0.3 : 0.0);
                 isFiring = false;
                 gate.gateClosed();
                 //outtakemotor.setPower(0.0);
@@ -173,12 +175,13 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
                 if (currentGamepad1.left_trigger > 0.3) {
                     // Intake only + slow transfer (0.1)
-                    intake.setPower(0.8);
-                    transfer.setPower(0.4);
+                    intake.setPower(-0.8);
+                    transfer.setPower(0.7);
                 } else if (currentGamepad1.left_bumper) {
                     // Reverse/unjam intake
-                    transfer.setPower(-0.4);
-                    intake.setPower(-0.8);
+                    transfer.setPower(0.7);
+                    intake.setPower(0.8);
+
                 }
                 else {
                     intake.setPower(0.0);
