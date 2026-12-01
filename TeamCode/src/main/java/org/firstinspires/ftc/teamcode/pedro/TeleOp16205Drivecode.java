@@ -107,7 +107,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             }
 
             if (currentGamepad1.options && !previousGamepad1.options) {
-                follower.setPose(new Pose(8.672, 103.9427, Math.toRadians(270)));
+                //follower.setPose(new Pose(8.672, 103.9427, Math.toRadians(270)));
+                follower.setPose(new Pose(6, 130, Math.toRadians(90)));  //Dec 1, 2026
             }
 
             /*--------------------

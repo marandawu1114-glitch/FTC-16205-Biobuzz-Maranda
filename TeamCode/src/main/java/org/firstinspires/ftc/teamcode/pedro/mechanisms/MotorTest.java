@@ -57,7 +57,7 @@ public class MotorTest extends LinearOpMode {
         //outtake2 = hardwareMap.get(DcMotorEx.class, "out2");
         //turret = hardwareMap.get(DcMotorEx.class, "outA");
         intake = hardwareMap.get(DcMotorEx.class, "intake");
-        sidespinner = hardwareMap.get(CRServo.class, "sidespinner");
+//        sidespinner = hardwareMap.get(CRServo.class, "sidespinner");
 
 
         imu = hardwareMap.get(IMU.class, "imu");
@@ -89,6 +89,7 @@ public class MotorTest extends LinearOpMode {
             previousGamepad2.copy(currentGamepad2);
             currentGamepad1.copy(gamepad1);
             currentGamepad2.copy(gamepad2);
+
 
             if (currentGamepad1.options) {
                 imu.resetYaw();
@@ -135,12 +136,12 @@ public class MotorTest extends LinearOpMode {
 
             if (currentGamepad1.left_trigger_pressed) {
                 intake.setPower(-1) ;
-                sidespinner.setPower(-1);
+//                sidespinner.setPower(-1);
 
             }
             else {
                 intake.setPower(0);
-                sidespinner.setPower(0);
+//                sidespinner.setPower(0);
 
             }
             if (currentGamepad1.left_bumper) {

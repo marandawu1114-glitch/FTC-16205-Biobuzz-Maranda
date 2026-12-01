@@ -8,109 +8,161 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 
-import static com.pedropathing.ivy.Scheduler.schedule;
-
-import static com.pedropathing.api.Paths.line;
-import static com.pedropathing.api.Paths.curve;
-import static com.pedropathing.api.Paths.path;
-
 
 public class Shooter {
-    private DcMotorEx left, right;
+    private final DcMotorEx outtake;
 
-    private double target = 0;
-    public static double kS = 0.08, kV = 0.00039, kP = 0.01;
+    // ----- Gains (calibration log) -----
+    public static double P = 0.006;
+    public static double kV = 0.00044;
+    public static double kS = 0.04;
 
-    private boolean activated = true;
+    // "Ready to shoot" window: measured speed must stay within TOLERANCE_RPM of the target
+    // for STABLE_SECONDS before atTarget() returns true.
+    public static double TOLERANCE_RPM = 50.0;
+    public static double STABLE_SECONDS = 0.15;
+    public static double IDLE_SPIN_TPS = 1000;
+    private boolean movingShotTargetEnabled = false;
+    private double targetRpm = 0.0;
+    private double velocityRpm = 0.0;
 
-    public static final double NEAR = 1200;
-    public static final double FAR = 1400;
 
-    private static final double[] XS = {44, 72, 100};
-    private static final double[] YS = {10, 38, 66};
-    private static final double[][] CLOSE_VELOCITIES = {
-            {1200, 1200, 1275},
-            {1275, 1275, 1350},
-            {1325, 1360, 1400}
-    };
-    public Shooter(HardwareMap hardwareMap) {
-        left = hardwareMap.get(DcMotorEx.class, "shooterleft");
-        right = hardwareMap.get(DcMotorEx.class, "shooterright");
-        left.setDirection(DcMotorSimple.Direction.REVERSE);
+    // MovingShotCalculator can update the target while the flywheel is disabled.
+    private boolean activated = false;
+
+    private double inTolSince = -1.0;
+
+    public Shooter(HardwareMap hw) {
+        outtake = hw.get(DcMotorEx.class, "outtakemotor");
+
+        // Same direction as OwenFlywheelTuner2: positive power and positive velocity.
+        outtake.setDirection(DcMotorSimple.Direction.FORWARD);
     }
 
+    // --------------------------------------------------
+    // Target setting
+    // --------------------------------------------------
+
+    public void setTargetRpm(double rpm) {
+        if (!Double.isFinite(rpm) || rpm < 0.0) {
+            rpm = 0.0;
+        }
+
+        // Require the flywheel to become ready again after
+        // a meaningful change in the requested speed.
+        if (Math.abs(targetRpm - rpm) > TOLERANCE_RPM) {
+            inTolSince = -1.0;
+        }
+
+        targetRpm = rpm;
+
+        if (targetRpm == 0.0) {
+            inTolSince = -1.0;
+        }
+    }
+
+    public double getTargetRpm() {
+        return targetRpm;
+    }
+
+    public double getVelocityRpm() {
+        return velocityRpm;
+    }
+
+    // Existing getter names (used by the autos' telemetry).
     public double getTarget() {
-        return target;
+        return targetRpm;
     }
 
     public double getVelocity() {
-        return right.getVelocity();
+        return velocityRpm;
     }
 
-    public void setPower(double p) {
-        left.setPower(-p);
-        right.setPower(-p);
+    public double getRpm() {
+        return velocityRpm;
     }
 
-    public void off() {
-        activated = false;
-        setPower(0);
+    // --------------------------------------------------
+    // Controller. Call once per OpMode loop.
+    // --------------------------------------------------
+
+    public void periodic() {
+        velocityRpm = outtake.getVelocity();
+
+        if (!activated || targetRpm <= 0.0) {
+            outtake.setPower(0.0);
+            inTolSince = -1.0;
+            return;
+        }
+
+        double error = targetRpm - velocityRpm;
+
+        double feedback = P * error;
+        double feedforward = kV * targetRpm + kS;
+
+        outtake.setPower(clamp(feedback + feedforward, 0.0, 1.0));
+
+        if (Math.abs(error) < TOLERANCE_RPM) {
+            if (inTolSince < 0.0) {
+                inTolSince = System.nanoTime() / 1e9;
+            }
+        } else {
+            inTolSince = -1.0;
+        }
     }
 
+    public boolean atTarget() {
+        return targetRpm > 0.0
+                && inTolSince >= 0.0
+                && (System.nanoTime() / 1e9 - inTolSince) >= STABLE_SECONDS;
+    }
+
+    // --------------------------------------------------
+    // Motor control
+    // --------------------------------------------------
+
+    public void setPower(double power) {
+        outtake.setPower(power);
+    }
+
+    public void setVelocity(double velocity) {
+        outtake.setVelocity(velocity);
+    }
+    public void idleSpin() {
+        movingShotTargetEnabled = false;
+        setTargetRpm(IDLE_SPIN_TPS);
+    }
+
+    public void enableMovingShotTarget() {
+        movingShotTargetEnabled = true;
+    }
+
+    public boolean isMovingShotTargetEnabled() {
+        return movingShotTargetEnabled;
+    }
+
+    // Enables the flywheel without choosing a speed.
+    // MovingShotCalculator supplies the target separately.
     public void on() {
         activated = true;
     }
 
-    public void shooterToggle() {
-        activated = !activated;
-        if (!activated)
-            setPower(0);
+    public void off() {
+        activated = false;
+        targetRpm = 0.0;
+        inTolSince = -1.0;
+        outtake.setPower(0.0);
     }
 
-    public CommandBuilder toggle() {
-        return Commands.instant(this::shooterToggle);
+    public CommandBuilder waitReady() {
+        return Commands.waitUntil(this::atTarget);
     }
 
-
-
-    public void shootNear() {
-        setTarget(NEAR);
-        on();
-    }
-
-    public CommandBuilder shoot() {
-        return Commands.instant(this::shootNear);
-    }
-
-
-    public void setTarget(double velocity) {
-        target = velocity;
-    }
-
-    public void periodic() {
-        if (activated)
-            setPower((kV * getTarget()) + (kP * (getTarget() - getVelocity())) + kS);
-    }
-
-    public boolean atTarget() {
-        return Math.abs((getTarget()- getVelocity())) < 50;
-    }
-
-    public void forDistance(double distance, boolean close) {
-        //setTarget((6.13992 * distance) + 858.51272);
-        if (close)
-            //setTarget((0.000367066*Math.pow(distance,4))-(0.124995*Math.pow(distance,3))+(15.63311*Math.pow(distance,2))-(847.49369*distance)+18000.2274);
-            setTarget((0.00180088*Math.pow(distance, 2))+(4.14265*distance)+948.97358);
-        else
-            setTarget(1550);
+    private static double clamp(double value, double minimum, double maximum) {
+        return Math.max(minimum, Math.min(maximum, value));
     }
 
     public String getLeftCurrent() {
-        return "Left Shooter Motor: " + left.getCurrent(CurrentUnit.AMPS);
+        return "Left: " + outtake.getCurrent(CurrentUnit.AMPS);
     }
-
-    public String getRightCurrent() {
-        return "Right Shooter Motor: " + right.getCurrent(CurrentUnit.AMPS);
-    }
-
 }
