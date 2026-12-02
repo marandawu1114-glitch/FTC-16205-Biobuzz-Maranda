@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.pedro;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -26,8 +27,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
     private boolean rampUp = false;
 
     // Hood clamp limits
-    private static final double MIN_HOOD_POS = 0.0;
-    private static final double MAX_HOOD_POS = 1.0;
+    private static final double MIN_HOOD_POS = 0.2;
+    private static final double MAX_HOOD_POS = 0.65;
 
     // Manual D-pad trim offsets
     private int velocityOffset = 0;
@@ -42,6 +43,11 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+
+        // [Fix N3] Enable BulkCachingMode.AUTO on all REV Hubs for faster, more consistent loop times
+        for (LynxModule module : hardwareMap.getAll(LynxModule.class)) {
+            module.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
 
         Gamepad currentGamepad1 = new Gamepad();
         Gamepad previousGamepad1 = new Gamepad();
@@ -73,18 +79,27 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(8.672, 103.9427, Math.toRadians(270)));
 
+        // [Fix N12 / N2] Reset static turret trim at TeleOp init so old trims don't persist
+        ServoTurret.TRIM_DEG = 0.0;
+
         // Initialize mechanisms
+        // [Fix B4 - Auto-to-TeleOp handoff] Preserve encoder & load ending Auto pose/turret angle
         turret = new ServoTurret();
-        turret.init(hardwareMap,false);
+        turret.init(hardwareMap,false); //The turret will sit at the physical angle at the end of Auto, Dec 2, 2026
         //Get the end pose from the autonomous program
         if (OpModeStorage.autonomousEndPose != null) {
             follower.setPose(OpModeStorage.autonomousEndPose);
-            follower.update();
             turret.setAngleOffsetDeg(OpModeStorage.turretEndAngleDeg);
         }
+
+        follower.update();
+
         shooter = new Shooter(hardwareMap); // Dec 1, 2026
         shotCalculator = new MovingShotCalculator(shooter, turret); // Dec 1, 2026
+        // [Fix B2] Disable RPM setting inside MovingShotCalculator so TeleOp sets target RPM only once per loop
+        MovingShotCalculator.APPLY_SHOOTER_SPEED = false;
         MovingShotCalculator.LEAD_GAIN = 0.0; //Turn off shoot on the move, Dec 2, 2026
+
         gate = new Gate(hardwareMap);
 
         telemetry.addData("Status", "Initialized");
@@ -101,14 +116,15 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             if (follower.pose().y() >= 70.0) {
                 ServoTurret.GOAL_X = 60.0;
-                ServoTurret.GOAL_Y = 80.0;
+                ServoTurret.GOAL_Y = 92.0;
             } else {
                 ServoTurret.GOAL_X = 60.0;
-                ServoTurret.GOAL_Y = 60.0;
+                ServoTurret.GOAL_Y = 48.0;
             }
 
             if (currentGamepad1.options && !previousGamepad1.options) {
-                follower.setPose(new Pose(6, 130, Math.toRadians(90)));  // Dec 1, 2026
+                //follower.setPose(new Pose(6, 130, Math.toRadians(90)));  // Dec 1, 2026
+                follower.setPose(new Pose(9, 135, Math.toRadians(90)));  // Dec 2, 2026
             }
 
             /*--------------------------------------------------
@@ -132,42 +148,52 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 rampservo.setPosition(0.9);
             }
 
-            /*--------------------------------------------------
-            INTAKE (Right Bumper) & SHOOTER (Left Bumper)
+           /*--------------------------------------------------
+            UNJAM / SPIT (Left Trigger), INTAKE (Right Bumper) & SHOOTER FEED (Left Bumper), Left Bumper + Right Bumper = shoot
+            Right Bumper Only — Intake: Runs intake (-1.0) and transfer (0.4) with gate closed and shooter off.
+            Left Bumper Only — Pre-Spin / Ready: Spins up shooter to target RPM; holds transfer at 0.0 until shooter.atTarget() is true, then opens gate.
+            Left Bumper + Right Bumper — Shoot: Spins shooter + intake (-1.0); as soon as shooter.atTarget() is true, opens gate and feeds transfer (0.8).
             ---------------------------------------------------*/
-            if (currentGamepad1.right_bumper) {
+            isFiring = currentGamepad1.left_bumper;
+            boolean readyToFire = isFiring && shooter.atTarget(); //shooter.atTarget():indicating whether the shooter's flywheel has reached—and stabilized at—its target speed.
+
+            if (currentGamepad1.left_trigger > 0.3) {
+                // Pull Left Trigger: reverse intake & transfer to unjam / spit out balls
+                intake.setPower(1.0);
+                transfer.setPower(-0.6);
+                gate.gateClosed();
+            } else if (currentGamepad1.right_bumper) {
                 if (currentGamepad1.left_bumper) {
-                    // Both bumpers: spin shooter, open gate, and feed
-                    isFiring = true;
-                    shooter.enableMovingShotTarget(); // Dec 1, 2026
-                    shooter.on(); // Dec 1, 2026
+                    // Both bumpers: Runs the intake and transfer to feed balls through the open gate into the spinning flywheel to launch them
                     intake.setPower(-1.0);
-                    transfer.setPower(0.8);
-                    gate.gateOpen();
+                    if (readyToFire) {
+                        transfer.setPower(0.8);
+                        gate.gateOpen();
+                    } else {
+                        transfer.setPower(0.0); // [Fix B1]
+                        gate.gateClosed();      // [Fix N4]
+                    }
                 } else {
                     // Right bumper only: intake only
-                    isFiring = false;
-                    shooter.off(); // Dec 1, 2026
                     intake.setPower(-1.0);
                     transfer.setPower(0.4);
                     gate.gateClosed();
                 }
             } else {
                 if (currentGamepad1.left_bumper) {
-                    // Left bumper only: spin up shooter & open gate
-                    isFiring = true;
-                    shooter.enableMovingShotTarget();// Dec 1, 2026
-                    shooter.on();// Dec 1, 2026
+                    // Left bumper only: warm up the flywheel while driving into position;
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
-                    gate.gateOpen();
+                    if (readyToFire) {
+                        gate.gateOpen();  //open gate only when shooter.atTarget() is true [Fix N4]
+                    } else {
+                        gate.gateClosed();
+                    }
                 } else {
-                    // Neither bumper: stop everything
-                    isFiring = false;
+                    // Neither bumper: stop intake/transfer & close gate
                     gate.gateClosed();
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
-                    shooter.off(); // Dec 1, 2026
                 }
             }
 
@@ -180,26 +206,34 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 velocityOffset -= INCREMENT;
             }
 
+          // [Fix B3] Clamp manual hood trim offset so driver cannot over-drive servo
             if (currentGamepad1.dpad_right && !previousGamepad1.dpad_right) {
-                hoodOffset += 0.03;
+                hoodOffset = Math.min(0.20, hoodOffset + 0.03);
             } else if (currentGamepad1.dpad_left && !previousGamepad1.dpad_left) {
-                hoodOffset -= 0.03;
+                hoodOffset = Math.max(-0.20, hoodOffset - 0.03);
             }
 
-            // Apply manual velocity offset on top of MovingShotCalculator's target
+            // [Fix B2] Single setTargetRpm() call per loop so shooter.atTarget() timer does not reset
             if (isFiring && sol.valid) {
                 double adjustedRpm = Math.max(MovingShotCalculator.MIN_RPM,
                         Math.min(MovingShotCalculator.MAX_RPM, sol.flywheelRpm + velocityOffset));
                 shooter.setTargetRpm(adjustedRpm);
-            } // Dec 1, 2026
+                shooter.on(); //shooter.on() flips the shooter's internal active/enabled flag to true
+                              // so that shooter.periodic() actually runs the flywheel's P+F velocity controller and sends power to the flywheel motor(s).
+            } else {
+                shooter.off();
+            }
 
             // Run Shooter P+F controller once per loop
             shooter.periodic(); // Dec 1, 2026
 
-            // Update hood position from MovingShotCalculator when not actively firing
+            // [B5 kept intentional] Update hood position from MovingShotCalculator when not actively firing
             if (!isFiring && sol.valid) {
-                targetHood = Math.max(MIN_HOOD_POS, Math.min(MAX_HOOD_POS, sol.hoodPosition + hoodOffset));
-                hoodservo.setPosition(targetHood);
+                double newHood = Math.max(MIN_HOOD_POS, Math.min(MAX_HOOD_POS, sol.hoodPosition + hoodOffset));
+                if (Math.abs(newHood - targetHood) > 0.005) { //deadband prevents micro-buzzing
+                    targetHood = newHood;
+                    hoodservo.setPosition(targetHood);
+                }
             } // Dec 1, 2026
 
             /*--------------------------------------------------
