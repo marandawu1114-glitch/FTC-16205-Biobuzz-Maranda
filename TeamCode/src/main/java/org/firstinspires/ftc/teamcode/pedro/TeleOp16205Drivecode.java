@@ -165,7 +165,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             } else if (currentGamepad1.right_bumper) {
                 if (currentGamepad1.left_bumper) {
                     // Both bumpers: Runs the intake and transfer to feed balls through the open gate into the spinning flywheel to launch them
-                    intake.setPower(-1.0);
+                    intake.setPower(-0.8);
                     if (readyToFire) {
                         transfer.setPower(0.8);
                         gate.gateOpen();
@@ -175,7 +175,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                     }
                 } else {
                     // Right bumper only: intake only
-                    intake.setPower(-1.0);
+                    intake.setPower(-0.8);
                     transfer.setPower(0.4);
                     gate.gateClosed();
                 }
