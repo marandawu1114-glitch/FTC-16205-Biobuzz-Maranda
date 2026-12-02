@@ -76,6 +76,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         // Initialize mechanisms
         turret = new ServoTurret();
         turret.init(hardwareMap,false);
+        //Get the end pose from the autonomous program
         if (OpModeStorage.autonomousEndPose != null) {
             follower.setPose(OpModeStorage.autonomousEndPose);
             follower.update();
@@ -83,6 +84,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         }
         shooter = new Shooter(hardwareMap); // Dec 1, 2026
         shotCalculator = new MovingShotCalculator(shooter, turret); // Dec 1, 2026
+        MovingShotCalculator.LEAD_GAIN = 0.0; //Turn off shoot on the move, Dec 2, 2026
         gate = new Gate(hardwareMap);
 
         telemetry.addData("Status", "Initialized");
