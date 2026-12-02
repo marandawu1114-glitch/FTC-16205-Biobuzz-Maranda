@@ -75,7 +75,12 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
         // Initialize mechanisms
         turret = new ServoTurret();
-        turret.init(hardwareMap);
+        turret.init(hardwareMap,false);
+        if (OpModeStorage.autonomousEndPose != null) {
+            follower.setPose(OpModeStorage.autonomousEndPose);
+            follower.update();
+            turret.setAngleOffsetDeg(OpModeStorage.turretEndAngleDeg);
+        }
         shooter = new Shooter(hardwareMap); // Dec 1, 2026
         shotCalculator = new MovingShotCalculator(shooter, turret); // Dec 1, 2026
         gate = new Gate(hardwareMap);
