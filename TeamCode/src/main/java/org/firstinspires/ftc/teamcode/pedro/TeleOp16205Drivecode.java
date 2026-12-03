@@ -116,15 +116,21 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             if (follower.pose().y() >= 70.0) {
                 ServoTurret.GOAL_X = 60.0;
-                ServoTurret.GOAL_Y = 92.0;
+                ServoTurret.GOAL_Y = 84.0;
             } else {
                 ServoTurret.GOAL_X = 60.0;
-                ServoTurret.GOAL_Y = 48.0;
+                ServoTurret.GOAL_Y = 60.0;
             }
 
+           // 4-Corner Relocalization (Options = Top-Left, X = Bottom-Left, Y = Top-Right, B = Bottom-Right)
             if (currentGamepad1.options && !previousGamepad1.options) {
-                //follower.setPose(new Pose(6, 130, Math.toRadians(90)));  // Dec 1, 2026
-                follower.setPose(new Pose(9, 135, Math.toRadians(90)));  // Dec 2, 2026
+                follower.setPose(new Pose(9, 135, Math.toRadians(90)));      // Top-Left corner
+            } else if (currentGamepad1.x && !previousGamepad1.x) {
+                follower.setPose(new Pose(9, 9, Math.toRadians(270)));       // Bottom-Left corner
+            } else if (currentGamepad1.y && !previousGamepad1.y) {
+                follower.setPose(new Pose(135, 135, Math.toRadians(90)));    // Top-Right corner
+            } else if (currentGamepad1.b && !previousGamepad1.b) {
+                follower.setPose(new Pose(135, 9, Math.toRadians(270)));     // Bottom-Right corner
             }
 
             /*--------------------------------------------------
@@ -165,7 +171,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             } else if (currentGamepad1.right_bumper) {
                 if (currentGamepad1.left_bumper) {
                     // Both bumpers: Runs the intake and transfer to feed balls through the open gate into the spinning flywheel to launch them
-                    intake.setPower(-0.8);
+                    intake.setPower(-1);
                     if (readyToFire) {
                         transfer.setPower(0.8);
                         gate.gateOpen();
@@ -175,8 +181,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                     }
                 } else {
                     // Right bumper only: intake only
-                    intake.setPower(-0.8);
-                    transfer.setPower(0.4);
+                    intake.setPower(-1);
+                    transfer.setPower(0.3);
                     gate.gateClosed();
                 }
             } else {
@@ -208,9 +214,11 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
           // [Fix B3] Clamp manual hood trim offset so driver cannot over-drive servo
             if (currentGamepad1.dpad_right && !previousGamepad1.dpad_right) {
-                hoodOffset = Math.min(0.20, hoodOffset + 0.03);
+//                hoodOffset = Math.min(0.20, hoodOffset + 0.03);
+                turret.adjustTrim(-3.0);
             } else if (currentGamepad1.dpad_left && !previousGamepad1.dpad_left) {
-                hoodOffset = Math.max(-0.20, hoodOffset - 0.03);
+//                hoodOffset = Math.max(-0.20, hoodOffset - 0.03);
+                turret.adjustTrim(3.0);
             }
 
             // [Fix B2] Single setTargetRpm() call per loop so shooter.atTarget() timer does not reset
@@ -228,7 +236,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             shooter.periodic(); // Dec 1, 2026
 
             // [B5 kept intentional] Update hood position from MovingShotCalculator when not actively firing
-            if (!isFiring && sol.valid) {
+            if (sol.valid) {
                 double newHood = Math.max(MIN_HOOD_POS, Math.min(MAX_HOOD_POS, sol.hoodPosition + hoodOffset));
                 if (Math.abs(newHood - targetHood) > 0.005) { //deadband prevents micro-buzzing
                     targetHood = newHood;
