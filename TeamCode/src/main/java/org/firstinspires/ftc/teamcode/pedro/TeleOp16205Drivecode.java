@@ -100,8 +100,8 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         shooter = new Shooter(hardwareMap); // Dec 1, 2026
         shotCalculator = new MovingShotCalculator(shooter, turret); // Dec 1, 2026
         // [Fix B2] Disable RPM setting inside MovingShotCalculator so TeleOp sets target RPM only once per loop
-        MovingShotCalculator.APPLY_SHOOTER_SPEED = false;
-        MovingShotCalculator.LEAD_GAIN = 0.0; //Turn off shoot on the move, Dec 2, 2026
+        MovingShotCalculator.APPLY_SHOOTER_SPEED = false; //D-pad offset continues to work
+        MovingShotCalculator.LEAD_GAIN = 0.0; //TURN OFF shoot on the move, Dec 2, 2026
 
         gate = new Gate(hardwareMap);
 
@@ -128,7 +128,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 ServoTurret.GOAL_Y = 60.0;
             }
 
-           // 4-Corner Relocalization
+           // 4-point Relocalization
             if (currentGamepad1.options && !previousGamepad1.options) {
                 follower.setPose(new Pose(84.2, 5.8, Math.toRadians(90)));      // Y
             } else if (currentGamepad1.x && !previousGamepad1.x) {
@@ -160,6 +160,22 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 rampservo.setPosition(0.9);
             }
 
+            /*--------------------------------------------------
+            D-PAD TRIMS & SHOOTER / HOOD APPLICATION
+            ---------------------------------------------------*/
+            if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
+                velocityOffset += INCREMENT;
+            } else if (currentGamepad1.dpad_down && !previousGamepad1.dpad_down) {
+                velocityOffset -= INCREMENT;
+            }
+
+            // [Fix B3] Clamp manual hood trim offset so driver cannot over-drive servo
+            if (currentGamepad1.dpad_right && !previousGamepad1.dpad_right) {
+                turret.adjustTrim(-3.0);
+            } else if (currentGamepad1.dpad_left && !previousGamepad1.dpad_left) {
+                turret.adjustTrim(3.0);
+            }
+
            /*--------------------------------------------------
             UNJAM / SPIT (Left Trigger), INTAKE (Right Bumper) & SHOOTER FEED (Left Bumper), Left Bumper + Right Bumper = shoot
             Right Bumper Only — Intake: Runs intake (-1.0) and transfer (0.4) with gate closed and shooter off.
@@ -172,7 +188,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             if (currentGamepad1.left_trigger > 0.3) {
                 // Pull Left Trigger: reverse intake & transfer to unjam / spit out balls
                 intake.setPower(1);
-                transfer.setPower(-0.8);
+                transfer.setPower(-0.9);
                 gate.gateClosed();
             } else if (currentGamepad1.right_bumper) {
                 if (currentGamepad1.left_bumper) {
@@ -209,31 +225,20 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 }
             }
 
-            /*--------------------------------------------------
-            D-PAD TRIMS & SHOOTER / HOOD APPLICATION
-            ---------------------------------------------------*/
-            if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
-                velocityOffset += INCREMENT;
-            } else if (currentGamepad1.dpad_down && !previousGamepad1.dpad_down) {
-                velocityOffset -= INCREMENT;
-            }
-
-          // [Fix B3] Clamp manual hood trim offset so driver cannot over-drive servo
-            if (currentGamepad1.dpad_right && !previousGamepad1.dpad_right) {
-//                hoodOffset = Math.min(0.20, hoodOffset + 0.03);
-                turret.adjustTrim(-3.0);
-            } else if (currentGamepad1.dpad_left && !previousGamepad1.dpad_left) {
-//                hoodOffset = Math.max(-0.20, hoodOffset - 0.03);
-                turret.adjustTrim(3.0);
-            }
-
             // [Fix B2] Single setTargetRpm() call per loop so shooter.atTarget() timer does not reset
-            if (isFiring && sol.valid) {
+            if (currentGamepad1.left_trigger > 0.3) {
+                // Priority jam override: stop flywheel while spitting balls
+                shooter.off();
+            } else if (isFiring && sol.valid) {
                 double adjustedRpm = Math.max(MovingShotCalculator.MIN_RPM,
                         Math.min(MovingShotCalculator.MAX_RPM, sol.flywheelRpm + velocityOffset));
                 shooter.setTargetRpm(adjustedRpm);
-                shooter.on(); //shooter.on() flips the shooter's internal active/enabled flag to true
-                              // so that shooter.periodic() actually runs the flywheel's P+F velocity controller and sends power to the flywheel motor(s).
+                shooter.on(); // shooter.on() flips the shooter's activated flag to true
+                // so that shooter.periodic() actually runs the flywheel's P+F velocity controller and sends power to the flywheel motor(s).
+            } else if (currentGamepad2.left_bumper) {
+                // Driver 2 holds left bumper -> idle spin ONLY (1000 ticks/s); gate stays closed
+                shooter.idleSpin();
+                shooter.on();
             } else {
                 shooter.off();
             }
