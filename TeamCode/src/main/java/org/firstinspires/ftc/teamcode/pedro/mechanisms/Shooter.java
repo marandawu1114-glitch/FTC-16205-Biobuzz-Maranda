@@ -19,7 +19,7 @@ public class Shooter {
 
     // "Ready to shoot" window: measured speed must stay within TOLERANCE_RPM of the target
     // for STABLE_SECONDS before atTarget() returns true.
-    public static double TOLERANCE_RPM = 50.0;
+    public static double TOLERANCE_RPM = 75.0;
     public static double STABLE_SECONDS = 0.15;
     public static double IDLE_SPIN_TPS = 1000;
     private boolean movingShotTargetEnabled = false;

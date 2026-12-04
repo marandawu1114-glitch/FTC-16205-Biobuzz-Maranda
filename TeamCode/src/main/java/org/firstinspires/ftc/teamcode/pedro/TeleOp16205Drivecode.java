@@ -52,6 +52,9 @@ public class TeleOp16205Drivecode extends LinearOpMode {
         Gamepad currentGamepad1 = new Gamepad();
         Gamepad previousGamepad1 = new Gamepad();
 
+        Gamepad currentGamepad2 = new Gamepad();
+        Gamepad previousGamepad2 = new Gamepad();
+
         frontLeftDrive = hardwareMap.get(DcMotorEx.class, "fL");
         frontRightDrive = hardwareMap.get(DcMotorEx.class, "fR");
         backLeftDrive = hardwareMap.get(DcMotorEx.class, "bL");
@@ -114,6 +117,9 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             previousGamepad1.copy(currentGamepad1);
             currentGamepad1.copy(gamepad1);
 
+            previousGamepad2.copy(currentGamepad2);
+            currentGamepad2.copy(gamepad2);
+
             if (follower.pose().y() >= 70.0) {
                 ServoTurret.GOAL_X = 60.0;
                 ServoTurret.GOAL_Y = 84.0;
@@ -122,15 +128,15 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                 ServoTurret.GOAL_Y = 60.0;
             }
 
-           // 4-Corner Relocalization (Options = Top-Left, X = Bottom-Left, Y = Top-Right, B = Bottom-Right)
+           // 4-Corner Relocalization
             if (currentGamepad1.options && !previousGamepad1.options) {
-                follower.setPose(new Pose(9, 135, Math.toRadians(90)));      // Top-Left corner
+                follower.setPose(new Pose(84.2, 5.8, Math.toRadians(90)));      // Y
             } else if (currentGamepad1.x && !previousGamepad1.x) {
-                follower.setPose(new Pose(9, 9, Math.toRadians(270)));       // Bottom-Left corner
+                follower.setPose(new Pose(6.8, 8, Math.toRadians(270)));       // X
             } else if (currentGamepad1.y && !previousGamepad1.y) {
-                follower.setPose(new Pose(135, 135, Math.toRadians(90)));    // Top-Right corner
+                follower.setPose(new Pose(134.2, 133, Math.toRadians(90)));    // Options
             } else if (currentGamepad1.b && !previousGamepad1.b) {
-                follower.setPose(new Pose(135, 9, Math.toRadians(270)));     // Bottom-Right corner
+                follower.setPose(new Pose(7.3, 55.4, Math.toRadians(180)));     // B
             }
 
             /*--------------------------------------------------
@@ -165,13 +171,13 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
             if (currentGamepad1.left_trigger > 0.3) {
                 // Pull Left Trigger: reverse intake & transfer to unjam / spit out balls
-                intake.setPower(1.0);
-                transfer.setPower(-0.6);
+                intake.setPower(1);
+                transfer.setPower(-0.8);
                 gate.gateClosed();
             } else if (currentGamepad1.right_bumper) {
                 if (currentGamepad1.left_bumper) {
                     // Both bumpers: Runs the intake and transfer to feed balls through the open gate into the spinning flywheel to launch them
-                    intake.setPower(-1);
+                    intake.setPower(-0.95);
                     if (readyToFire) {
                         transfer.setPower(0.8);
                         gate.gateOpen();
@@ -181,7 +187,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
                     }
                 } else {
                     // Right bumper only: intake only
-                    intake.setPower(-1);
+                    intake.setPower(-0.95);
                     transfer.setPower(0.3);
                     gate.gateClosed();
                 }
