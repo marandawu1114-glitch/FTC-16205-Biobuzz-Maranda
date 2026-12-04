@@ -130,11 +130,11 @@ public class TeleOp16205Drivecode extends LinearOpMode {
 
            // 4-point Relocalization
             if (currentGamepad1.options && !previousGamepad1.options) {
-                follower.setPose(new Pose(84.2, 5.8, Math.toRadians(90)));      // Y
+                follower.setPose(new Pose(84.2, 5.8, Math.toRadians(90)));      // Options
             } else if (currentGamepad1.x && !previousGamepad1.x) {
                 follower.setPose(new Pose(6.8, 8, Math.toRadians(270)));       // X
             } else if (currentGamepad1.y && !previousGamepad1.y) {
-                follower.setPose(new Pose(134.2, 133, Math.toRadians(90)));    // Options
+                follower.setPose(new Pose(134.2, 133, Math.toRadians(90)));    // Y
             } else if (currentGamepad1.b && !previousGamepad1.b) {
                 follower.setPose(new Pose(7.3, 55.4, Math.toRadians(180)));     // B
             }
