@@ -277,6 +277,7 @@ public class TeleOp16205Drivecode extends LinearOpMode {
             telemetry.addData("Hood Position", "%.3f", targetHood);
             telemetry.addData("Flywheel Target / Actual", "%.0f / %.0f", shooter.getTargetRpm(), shooter.getVelocityRpm());
             telemetry.addData("Shooter Ready", shooter.atTarget());
+            telemetry.addData("current ticks:", turret.getCurrentTicks());
             telemetry.addData("Turret Target / Actual (deg)", "%.1f / %.1f", turret.getTargetAngleDegrees(), turret.getTurretAngleDegrees());
             telemetry.update();
         }
