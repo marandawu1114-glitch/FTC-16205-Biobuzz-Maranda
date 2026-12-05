@@ -19,7 +19,7 @@ public class Shooter {
 
     // "Ready to shoot" window: measured speed must stay within TOLERANCE_RPM of the target
     // for STABLE_SECONDS before atTarget() returns true.
-    public static double TOLERANCE_RPM = 65.0;  //Absorbs typical single-ball flywheel droop (~50–65 tps) without closing the gate mid-volley, while keeping the first ball well above the rim.
+    public static double TOLERANCE_RPM = 55.0;  //Absorbs typical single-ball flywheel droop (~50–65 tps) without closing the gate mid-volley, while keeping the first ball well above the rim.
     public static double STABLE_SECONDS = 0.15;
     public static double IDLE_SPIN_TPS = 1000;
     private boolean movingShotTargetEnabled = false;
